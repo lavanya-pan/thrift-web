@@ -1,23 +1,41 @@
 package thrift.orders;
 
 import com.sun.net.httpserver.HttpServer;
+import java.sql.SQLException;
+import thrift.Db;
 import thrift.Web;
 
-/**
- * MEMBER A. STARTER PAGE - NOT BUILT YET.
- * What to build:
- *  1. A table of all buyers:  Web.table(Db.query("SELECT buyer_id, name, email, phone, city FROM buyer ORDER BY buyer_id"))
- *  2. A form to register a buyer (name, email, phone, city) posting to /buyers.
- *     INSERT INTO buyer (name, email, phone, city) VALUES (?,?,?,?)
- *  3. After registering, send the person on to shopping:  r.redirectMsg("/items", "Welcome! Pick something to buy.");
- *  Tip: one route can do both jobs: if (r.isPost()) { insert, redirect } else { show page }.
- */
+/** MEMBER A: list buyers and register a new buyer. */
 public class BuyersPage {
 
     public static void register(HttpServer server) {
         Web.route(server, "/buyers", r -> {
-            // TODO: replace this line with the real page (see the comment above).
-            r.page("Buyers", "/buyers", Web.todo("Buyers", "Member A", "List all buyers and add a form to register a new buyer. See the comment at the top of BuyersPage.java."));
+
+            // 1. The form was submitted: save it, then send the browser back to the list.
+            if (r.isPost()) {
+                try {
+                    Db.update("INSERT INTO buyer (name, email, phone, city) VALUES (?, ?, ?, ?)",
+                              r.get("name"), r.get("email"), r.get("phone"), r.get("city"));
+                    r.redirectMsg("/buyers", "Buyer registered.");
+                } catch (SQLException e) {
+                    r.redirectErr("/buyers", Web.friendly(e));   // e.g. duplicate email
+                }
+                return;
+            }
+
+            // 2. Normal visit: show the table and the form.
+            Db.QueryResult buyers = Db.query(
+                "SELECT buyer_id, name, email, phone, city FROM buyer ORDER BY buyer_id");
+
+            r.page("Buyers", "/buyers",
+                "<h1>Buyers</h1>" + Web.table(buyers)
+                + "<div class='card'><h2>Register a buyer</h2>"
+                + "<form method='post' action='/buyers' class='stack'>"
+                + "<label>Name <input name='name' required></label>"
+                + "<label>Email <input name='email' type='email' required></label>"
+                + "<label>Phone <input name='phone' required></label>"
+                + "<label>City <input name='city' required></label>"
+                + "<button>Register</button></form></div>");
         });
     }
 }
