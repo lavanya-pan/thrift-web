@@ -1,0 +1,6 @@
+target/
+out/
+config.properties
+.DS_Store
+.vscode/
+*.class

@@ -1,0 +1,5 @@
+# Copy this file to config.properties and type YOUR MySQL password.
+# config.properties is in .gitignore, so it is never uploaded to GitHub.
+db.url=jdbc:mysql://localhost:3306/thrift?useSSL=false&allowPublicKeyRetrieval=true
+db.user=root
+db.password=your-mysql-password
