@@ -1,24 +1,39 @@
 package thrift.catalog;
 
 import com.sun.net.httpserver.HttpServer;
+import java.sql.SQLException;
+import thrift.Db;
 import thrift.Web;
 
-/**
- * MEMBER B. STARTER PAGE - NOT BUILT YET.
- * What to build:
- *  1. A table of categories with how many items each has:
- *       SELECT c.category_id, c.category_name, COUNT(i.item_id) AS items
- *       FROM category c LEFT JOIN item i USING (category_id) GROUP BY c.category_id, c.category_name
- *  2. A form to add a category:  INSERT INTO category (category_name) VALUES (?)
- *  3. (Optional) a Delete link that only works when the category has no items.
- *  Tip: one route can do both jobs: if (r.isPost()) { insert, redirect } else { show page }.
- */
+/** MEMBER B. /categories: categories with item counts, and add a new one. */
 public class CategoriesPage {
 
     public static void register(HttpServer server) {
         Web.route(server, "/categories", r -> {
-            // TODO: replace this line with the real page (see the comment above).
-            r.page("Categories", "/categories", Web.todo("Categories", "Member B", "List categories with item counts and add a form for a new category. See the comment at the top of CategoriesPage.java."));
+            if (r.isPost()) {
+                if (r.get("name").isEmpty()) {
+                    r.redirectErr("/categories", "Type a category name.");
+                    return;
+                }
+                try {
+                    Db.update("INSERT INTO category (category_name) VALUES (?)", r.get("name"));
+                    r.redirectMsg("/categories", "Category added.");
+                } catch (SQLException e) {
+                    r.redirectErr("/categories", Web.friendly(e));
+                }
+                return;
+            }
+            // LEFT JOIN keeps categories that have no items (count 0)
+            Db.QueryResult categories = Db.query(
+                    "SELECT c.category_id, c.category_name, COUNT(i.item_id) AS items "
+                    + "FROM category c LEFT JOIN item i USING (category_id) "
+                    + "GROUP BY c.category_id, c.category_name ORDER BY c.category_id");
+            r.page("Categories", "/categories",
+                    "<h1>Categories</h1>" + Web.table(categories)
+                    + "<div class='card'><h2>Add a category</h2>"
+                    + "<form method='post' action='/categories' class='stack'>"
+                    + "<label>Name <input type='text' name='name' maxlength='40' required></label>"
+                    + "<button>Add category</button></form></div>");
         });
     }
 }

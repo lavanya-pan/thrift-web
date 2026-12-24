@@ -1,24 +1,48 @@
 package thrift.catalog;
 
 import com.sun.net.httpserver.HttpServer;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import thrift.Db;
 import thrift.Web;
 
-/**
- * MEMBER B. STARTER PAGE - NOT BUILT YET.
- * What to build (the seller side of the shop):
- *  1. GET  /items/new : a form with seller (dropdown), category (dropdown), title, condition
- *     (LIKE NEW / GOOD / FAIR) and price.  Fill the dropdowns with Web.options(Db.query(...), "").
- *  2. POST /items/new : read the values with r.get("title"), r.getInt("seller"), r.getMoney("price") ...
- *     then   Db.update("INSERT INTO item (seller_id, category_id, title, item_condition, price) VALUES (?,?,?,?,?)", ...)
- *  3. On success  r.redirectMsg("/items", "Item added.");   On SQLException  r.redirectErr("/items/new", Web.friendly(e));
- *  Model to copy: ItemDetailPage (the /item/price route) and OrdersPage in the orders package.
- */
+/** MEMBER B. /items/new: a form that puts a new item up for sale. */
 public class AddItemPage {
 
     public static void register(HttpServer server) {
         Web.route(server, "/items/new", r -> {
-            // TODO: replace this line with the real page (see the comment above).
-            r.page("Add item", "/items/new", Web.todo("Add item", "Member B", "Show a form (seller, category, title, condition, price) and INSERT into the item table. See the comment at the top of AddItemPage.java."));
+            if (r.isPost()) {
+                Integer seller = r.getInt("seller");
+                Integer category = r.getInt("category");
+                BigDecimal price = r.getMoney("price");
+                if (seller == null || category == null || price == null || r.get("title").isEmpty()) {
+                    r.redirectErr("/items/new", "Fill in every box and use a number for the price.");
+                    return;
+                }
+                try {
+                    // status is left out: the database sets it to AVAILABLE
+                    Db.update("INSERT INTO item (seller_id, category_id, title, item_condition, price) "
+                            + "VALUES (?, ?, ?, ?, ?)",
+                            seller, category, r.get("title"), r.get("condition"), price);
+                    r.redirectMsg("/items", "Item added.");
+                } catch (SQLException e) {
+                    r.redirectErr("/items/new", Web.friendly(e)); // e.g. price 0
+                }
+                return;
+            }
+            Db.QueryResult sellers = Db.query("SELECT seller_id, name FROM seller ORDER BY name");
+            Db.QueryResult categories = Db.query(
+                    "SELECT category_id, category_name FROM category ORDER BY category_name");
+            r.page("Sell an item", "/items/new",
+                    "<h1>Sell an item</h1><div class='card'>"
+                    + "<form method='post' action='/items/new' class='stack'>"
+                    + "<label>Seller <select name='seller'>" + Web.options(sellers, "") + "</select></label>"
+                    + "<label>Category <select name='category'>" + Web.options(categories, "") + "</select></label>"
+                    + "<label>Title <input type='text' name='title' maxlength='80' required></label>"
+                    + "<label>Condition <select name='condition'>"
+                    + Web.options(new String[] {"LIKE NEW", "GOOD", "FAIR"}, "GOOD") + "</select></label>"
+                    + "<label>Price <input type='text' name='price' placeholder='e.g. 500' required></label>"
+                    + "<button>Add item</button></form></div>");
         });
     }
 }
