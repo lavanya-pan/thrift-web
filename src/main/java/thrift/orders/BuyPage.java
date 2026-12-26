@@ -3,6 +3,7 @@ package thrift.orders;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.sql.SQLException;
+import thrift.Check;
 import thrift.Db;
 import thrift.Web;
 import thrift.catalog.ItemsPage;
@@ -37,6 +38,15 @@ public class BuyPage {
         String method = r.get("method");
         if (buyerId == null) {
             showForm(r, itemId, "Please choose who is buying.");
+            return;
+        }
+        String error = Check.oneOf(method, "payment method", METHODS);
+        if (error != null) {
+            showForm(r, itemId, error);
+            return;
+        }
+        if (Db.query("SELECT 1 FROM buyer WHERE buyer_id = ?", buyerId).rows().isEmpty()) {
+            showForm(r, itemId, "That buyer does not exist. Register as a buyer first.");
             return;
         }
         // The price is read first, then inserted as a plain value.
